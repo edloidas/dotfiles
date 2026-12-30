@@ -11,6 +11,7 @@ Personal dotfiles for macOS.
 - `config/ghostty/config` — Ghostty terminal config
 - `config/tmux/tmux.conf` — tmux config with vi keys, Catppuccin theme, TPM plugins
 - `bin/with-secrets` — run a command with 1Password references in an env file resolved
+- `bin/codex-login` — finish a Codex login by pasting the callback URL from a browser on another machine
 - `bin/op-sa` — run the `op` CLI as a machine's service account
 
 ## Git identity

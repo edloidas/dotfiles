@@ -28,6 +28,7 @@ CONFIGS=(
 
 # Linked into ~/.local/bin, which is already on PATH from .zshrc.
 BINS=(
+  bin/codex-login
   bin/op-sa
   bin/with-secrets
 )

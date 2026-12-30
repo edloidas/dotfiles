@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# codex-login — finish a Codex login when the browser runs on another machine.
+#
+#   codex-login            # starts `codex login` if none is waiting, asks for the URL
+#   codex-login '<url>'    # quote it: the shell splits a bare URL at &
+#
+# The browser ends up on a localhost callback page it cannot open. Copy that
+# address, and this delivers it to the login server running here.
+set -euo pipefail
+
+die() { echo "codex-login: $*" >&2; exit 1; }
+
+[ $# -le 1 ] || { echo "usage: codex-login ['<callback-url>']" >&2; exit 2; }
+
+login_pid=""
+cleanup() { [ -z "$login_pid" ] || kill "$login_pid" 2>/dev/null || true; }
+trap cleanup EXIT
+
+url="${1:-}"
+if [ -z "$url" ]; then
+  if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:1455/; then
+    codex login &
+    login_pid=$!
+    sleep 2
+    kill -0 "$login_pid" 2>/dev/null || die "codex login exited early"
+  fi
+  printf '\nPaste the callback URL: ' >&2
+  IFS= read -r url || die "no URL given"
+fi
+
+url="${url//[[:space:]]/}"
+# Only a loopback callback is accepted, so the code cannot be sent elsewhere.
+pattern='^http://(localhost|127\.0\.0\.1):[0-9]+/auth/callback\?[^"\\]+$'
+[[ "$url" =~ $pattern ]] || die "not a Codex callback URL"
+[[ "$url" == *[?\&]code=* && "$url" == *[?\&]state=* ]] || die "URL is cut off: code or state is missing"
+
+# Through stdin, so the code stays out of the process list.
+final="$(printf 'url = "%s"\n' "$url" \
+  | curl -sSfL --noproxy '*' --max-time 60 -o /dev/null -w '%{url_effective}' --config -)" \
+  || die "login server rejected the URL or is not running; run codex-login without arguments for a new one"
+[[ "$final" == */success* ]] || die "login did not complete"
+
+if [ -n "$login_pid" ]; then
+  wait "$login_pid" || die "codex login failed"
+  login_pid=""
+fi
+codex login status
